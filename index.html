@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>三角比クエスト</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* カスタムアニメーションとトランジション */
+    body {
+      transition: background-color 0.075s ease;
+    }
+    .flash-bg {
+      background-color: white !important;
+    }
+    .shake-anim {
+      transform: translate(8px, -8px);
+    }
+    .enemy-icon {
+      transition: transform 0.1s ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 font-mono text-white min-h-screen flex justify-center items-center p-4" id="main-body">
+
+  <div class="w-full max-w-md max-h-[800px] flex flex-col gap-4">
+
+    <!-- タイトル画面 -->
+    <div id="screen-title" class="border-4 border-white bg-black p-4 rounded text-center py-12 flex flex-col items-center gap-8 shadow-[0_0_20px_rgba(255,255,255,0.2)]">
+      <div>
+        <div class="text-6xl mb-4">🧙‍♂️</div>
+        <h1 class="text-2xl font-bold leading-relaxed">
+          三角比クエスト<br />
+          <span class="text-lg text-yellow-300">〜導かれし角度たち〜</span>
+        </h1>
+      </div>
+      <p class="text-sm text-gray-300 px-4">
+        次々と現れる三角比モンスターを<br/>正しい値を選んで倒せ！<br/>全9問正解でクリアだ！
+      </p>
+      <button onclick="startGame()" class="mt-4 px-6 py-3 bg-blue-600 hover:bg-blue-500 border-2 border-white rounded animate-pulse cursor-pointer">
+        ぼうけんを はじめる
+      </button>
+    </div>
+
+    <!-- プレイ画面 -->
+    <div id="screen-playing" class="hidden flex-col gap-4">
+      
+      <!-- ステータス＆戦闘画面 -->
+      <div class="border-4 border-white bg-black p-4 rounded relative h-64 flex flex-col justify-between">
+        <div class="flex justify-between items-start">
+          <div>
+            <div class="text-xs text-gray-400">ゆうしゃ</div>
+            <div id="hp-display" class="text-red-500 text-xl mb-2 flex gap-1">
+              <!-- HPがJSで挿入されます -->
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-gray-400">とうばつ数</div>
+            <div id="progress-display" class="text-xl">0 / 9</div>
+          </div>
+        </div>
+        
+        <div class="flex-grow flex flex-col justify-center items-center">
+          <div id="enemy-icon" class="text-8xl enemy-icon">👾</div>
+          <div id="question-display" class="mt-4 text-xl font-bold text-yellow-300 bg-black/50 px-4 py-1 rounded">
+            <!-- 問題がJSで挿入されます -->
+          </div>
+        </div>
+      </div>
+
+      <!-- メッセージウィンドウ -->
+      <div class="border-4 border-white bg-black p-4 rounded h-32">
+        <p id="message-display" class="whitespace-pre-line leading-relaxed text-sm md:text-base">
+          <!-- メッセージがJSで挿入されます -->
+        </p>
+      </div>
+
+      <!-- コマンド（選択肢）ウィンドウ -->
+      <div class="border-4 border-white bg-black p-4 rounded">
+        <div id="options-container" class="grid grid-cols-2 gap-2">
+          <!-- 選択肢ボタンがJSで挿入されます -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ゲームオーバー画面 -->
+    <div id="screen-gameover" class="hidden border-4 border-red-500 bg-black p-4 rounded text-center py-16 flex flex-col items-center gap-6">
+      <div class="text-6xl text-red-500 mb-2">☠️</div>
+      <h2 class="text-3xl font-bold text-red-500">おお ゆうしゃよ<br/>しんでしまうとは なにごとだ</h2>
+      <p id="gameover-score" class="text-gray-300">とうばつ数: 0 匹</p>
+      <button onclick="startGame()" class="mt-8 px-6 py-3 border-2 border-white hover:bg-white hover:text-black transition-colors rounded cursor-pointer">
+        もういちど ぼうけんへ
+      </button>
+    </div>
+
+    <!-- クリア画面 -->
+    <div id="screen-clear" class="hidden border-4 border-yellow-400 bg-black p-4 rounded text-center py-16 flex flex-col items-center gap-6">
+      <div class="text-6xl mb-2">🏆</div>
+      <h2 class="text-3xl font-bold text-yellow-400">ゲームクリア！</h2>
+      <p class="text-gray-200 leading-relaxed">
+        すばらしい！<br/>
+        すべての 三角比モンスターを<br/>
+        とうばつ した！<br/>
+        <br/>
+        あなたの 三角比パワーは<br/>
+        かんぺき です！
+      </p>
+      <button onclick="startGame()" class="mt-8 px-6 py-3 bg-yellow-600 hover:bg-yellow-500 border-2 border-white rounded font-bold cursor-pointer">
+        最初から あそぶ
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    // === 問題データ ===
+    const QUESTIONS_DATA = [
+      { q: "sin 30°", a: "1 / 2", wrong: ["√3 / 2", "1 / √2", "1 / √3", "√3"] },
+      { q: "cos 30°", a: "√3 / 2", wrong: ["1 / 2", "1 / √2", "1 / √3", "√3"] },
+      { q: "tan 30°", a: "1 / √3", wrong: ["√3", "1 / 2", "√3 / 2", "1"] },
+      { q: "sin 45°", a: "1 / √2", wrong: ["1 / 2", "√3 / 2", "1", "1 / √3"] },
+      { q: "cos 45°", a: "1 / √2", wrong: ["1 / 2", "√3 / 2", "1", "1 / √3"] },
+      { q: "tan 45°", a: "1", wrong: ["1 / √2", "√3", "1 / √3", "1 / 2"] },
+      { q: "sin 60°", a: "√3 / 2", wrong: ["1 / 2", "1 / √2", "√3", "1 / √3"] },
+      { q: "cos 60°", a: "1 / 2", wrong: ["√3 / 2", "1 / √2", "1 / √3", "√3"] },
+      { q: "tan 60°", a: "√3", wrong: ["1 / √3", "1", "√3 / 2", "1 / 2"] }
+    ];
+
+    // 敵キャラクターのグラフィック
+    const ENEMIES = ["👾", "👻", "💀", "🦇", "🐍", "🐉", "🕷️", "🦂", "🦖", "🦅"];
+
+    // === ステート管理 ===
+    let state = {
+      questions: [],
+      currentIndex: 0,
+      playerHp: 3,
+      isProcessing: false,
+    };
+
+    // DOM要素の取得
+    const screens = {
+      title: document.getElementById('screen-title'),
+      playing: document.getElementById('screen-playing'),
+      gameover: document.getElementById('screen-gameover'),
+      clear: document.getElementById('screen-clear')
+    };
+    const bodyEl = document.getElementById('main-body');
+    const hpDisplay = document.getElementById('hp-display');
+    const progressDisplay = document.getElementById('progress-display');
+    const enemyIcon = document.getElementById('enemy-icon');
+    const questionDisplay = document.getElementById('question-display');
+    const messageDisplay = document.getElementById('message-display');
+    const optionsContainer = document.getElementById('options-container');
+    const gameoverScore = document.getElementById('gameover-score');
+
+    // 配列をシャッフルする関数
+    function shuffleArray(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+
+    // 画面切り替え
+    function switchScreen(screenName) {
+      Object.values(screens).forEach(screen => {
+        screen.classList.add('hidden');
+        screen.classList.remove('flex');
+      });
+      if (screenName === 'playing') {
+        screens[screenName].classList.remove('hidden');
+        screens[screenName].classList.add('flex');
+      } else {
+        screens[screenName].classList.remove('hidden');
+      }
+    }
+
+    // HPの描画
+    function renderHp() {
+      let html = 'HP: ';
+      for (let i = 0; i < 3; i++) {
+        const opacityClass = i < state.playerHp ? "opacity-100" : "opacity-30";
+        html += `<span class="${opacityClass}">♥</span>`;
+      }
+      hpDisplay.innerHTML = html;
+    }
+
+    // === ゲーム初期化 ===
+    function startGame() {
+      state.questions = shuffleArray(QUESTIONS_DATA);
+      state.currentIndex = 0;
+      state.playerHp = 3;
+      state.isProcessing = false;
+      
+      switchScreen('playing');
+      setupQuestion();
+    }
+
+    // === 問題のセットアップ ===
+    function setupQuestion() {
+      const currentQ = state.questions[state.currentIndex];
+      
+      // UIの更新
+      renderHp();
+      progressDisplay.innerText = `${state.currentIndex} / 9`;
+      
+      // 敵をランダムに設定
+      enemyIcon.innerText = ENEMIES[Math.floor(Math.random() * ENEMIES.length)];
+      questionDisplay.innerText = currentQ.q;
+      questionDisplay.style.display = "block";
+      
+      // 選択肢の生成
+      const shuffledWrong = shuffleArray(currentQ.wrong).slice(0, 3);
+      const allOptions = shuffleArray([currentQ.a, ...shuffledWrong]);
+      
+      // 選択肢ボタンの描画
+      optionsContainer.innerHTML = '';
+      allOptions.forEach(option => {
+        const btn = document.createElement('button');
+        btn.className = `text-left px-4 py-3 border-2 border-transparent hover:border-white hover:bg-slate-800 cursor-pointer rounded flex items-center group transition-colors`;
+        btn.innerHTML = `
+          <span class="w-6 opacity-0 group-hover:opacity-100 transition-opacity text-yellow-300">▶</span>
+          <span class="text-lg">${option}</span>
+        `;
+        btn.onclick = () => handleAnswer(option);
+        optionsContainer.appendChild(btn);
+      });
+      
+      messageDisplay.innerText = `やせいの ${currentQ.q} が あらわれた！\nコマンドを えらんで ください。`;
+      state.isProcessing = false;
+    }
+
+    // === 回答処理 ===
+    function handleAnswer(selectedAnswer) {
+      if (state.isProcessing) return;
+      state.isProcessing = true;
+
+      // すべてのボタンを非活性風にする
+      Array.from(optionsContainer.children).forEach(btn => {
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+        btn.classList.remove('hover:border-white', 'hover:bg-slate-800', 'cursor-pointer');
+        btn.onclick = null;
+      });
+      questionDisplay.style.display = "none";
+
+      const currentQ = state.questions[state.currentIndex];
+      const isCorrect = selectedAnswer === currentQ.a;
+
+      if (isCorrect) {
+        // 正解処理
+        bodyEl.classList.add('flash-bg');
+        setTimeout(() => bodyEl.classList.remove('flash-bg'), 100);
+        
+        messageDisplay.innerText = `かいしんの いちげき！\n${currentQ.q} を たおした！`;
+        
+        setTimeout(() => {
+          if (state.currentIndex + 1 < state.questions.length) {
+            state.currentIndex++;
+            setupQuestion();
+          } else {
+            switchScreen('clear');
+          }
+        }, 1500);
+
+      } else {
+        // 不正解処理
+        enemyIcon.classList.add('shake-anim');
+        setTimeout(() => enemyIcon.classList.remove('shake-anim'), 500);
+        
+        state.playerHp--;
+        renderHp();
+        
+        if (state.playerHp > 0) {
+          messageDisplay.innerText = `ミス！ まちがった まほうだ！\nプレイヤーは ダメージを うけた！\n(ヒント: こたえは ${currentQ.a} だった！)`;
+          setTimeout(() => {
+            if (state.currentIndex + 1 < state.questions.length) {
+              state.currentIndex++;
+              setupQuestion();
+            } else {
+              switchScreen('clear');
+            }
+          }, 2500);
+        } else {
+          messageDisplay.innerText = `ミス！ まちがった まほうだ！\nプレイヤーは たおれてしまった...`;
+          setTimeout(() => {
+            gameoverScore.innerText = `とうばつ数: ${state.currentIndex} 匹`;
+            switchScreen('gameover');
+          }, 2000);
+        }
+      }
+    }
+  </script>
+</body>
+</html>
